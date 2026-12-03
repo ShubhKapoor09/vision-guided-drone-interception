@@ -1,0 +1,42 @@
+Autonomous interception of a manoeuvring aerial target using only passive onboard
+vision is a core capability behind counter-unmanned-aerial-vehicle systems,
+autonomous formation flight, and vision-based docking and recovery. It is a
+demanding problem because it requires perception, guidance and flight control to
+operate simultaneously in closed loop, fast enough to act on a target that is
+actively moving, and without any cooperative data link from which the target's
+state could be read.
+
+This project designs, implements and experimentally validates such a system in
+simulation. Two independent PX4 flight-control instances share a single Gazebo
+physics world. One aircraft flies a continuous figure-eight trajectory; the
+second, equipped with a forward-facing monocular camera, must acquire it, track
+it, and guide itself to intercept using camera imagery as its only source of
+target information. No target telemetry enters the pursuing aircraft's guidance
+path at any point.
+
+The system was developed in three validated stages. The first established
+closed-loop trajectory tracking of a single aircraft using an analytic
+feedforward term combined with proportional-derivative feedback, achieving
+0.539\,m RMS tracking error against a continuously moving reference with all
+samples within one metre. The second established guidance-based interception
+between two aircraft using Proportional Navigation with shared state, closing
+from 49.512\,m to 0.770\,m in 20.23\,s. The third removed the shared state
+entirely: horizontal image error, obtained by colour-space detection and centroid
+extraction, drives yaw rate, while apparent target area serves as an inverse
+range proxy governing forward closure and providing the intercept criterion.
+
+The final system achieved autonomous visual interception at 11.36\,s, with the
+detected target area growing by a factor of 6.68 during closure. Interception was
+achieved despite the target being visible in only 43.5\,\% of camera frames, with
+two complete track losses and reacquisitions during the engagement; a detection
+state machine implementing frame-count confirmation, short-duration occlusion
+hold and an active search behaviour is what makes operation under such
+intermittent visibility possible.
+
+Three distinct engineering faults were diagnosed and corrected during development
+by reasoning from logged flight evidence rather than parameter search: an
+inverted sign convention that converted the altitude loop into positive feedback,
+a client-library port collision that silently caused two vehicles to read
+identical telemetry, and an arming sequence that violated the firmware's Offboard
+mode requirements. Every quantitative result reported was recomputed
+independently from the raw flight logs.

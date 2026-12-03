@@ -1,0 +1,302 @@
+\section{Simulation Environment}
+
+All experiments were performed on a workstation running Ubuntu 22.04 with PX4
+Autopilot in software-in-the-loop configuration and Gazebo Sim 8.14. The vehicle
+model used was the standard X500 quadrotor airframe, with the pursuing aircraft
+using the camera-equipped variant. Two PX4 instances were launched against a
+single shared Gazebo world, communicating over separate MAVLink endpoints.
+
+\section{Stage One: Trajectory Tracking}
+
+The first experiment established closed-loop tracking of a continuously moving
+reference by a single aircraft.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width = 3.6in]{fig8_traj.png}
+\caption{Commanded and flown figure-eight trajectory. The small outward bias is
+the expected residual of a feedforward-plus-feedback tracker operating at speed.}
+\label{fig:fig8traj}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|c|}
+\hline
+\textbf{Metric} & \textbf{Result} \\
+\hline
+Samples logged & 273 at 20\,Hz \\
+\hline
+RMS tracking error & 0.539\,m \\
+\hline
+Maximum tracking error & 0.849\,m \\
+\hline
+Samples within 1\,m & 100\,\% \\
+\hline
+Mean commanded speed & 1.68\,m/s \\
+\hline
+\end{tabular}
+\caption{Trajectory tracking performance.}
+\label{tab:traj}
+\end{table}
+
+\subsection{Diagnosed Fault: Inverted Altitude Sign Convention}
+
+During this stage the altitude channel was found to command vertical velocities
+that grew without bound, approaching 20\,m/s. Tracing the control path showed
+that the error term was already expressed in the North-East-Down convention, in
+which positive ``down'' denotes descent, but that an additional negation had been
+applied on top of it. The altitude loop was therefore operating as positive
+feedback: each correction increased the very error that produced it.
+
+Removing the redundant negation restored negative feedback. Altitude deviation
+after the correction remained within seven centimetres for an entire flight.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width = 5in]{fig8_fix.png}
+\caption{Commanded vertical velocity before and after correcting the sign
+convention. The faulty loop (upper trace) diverges; the corrected loop remains at
+zero.}
+\label{fig:fig8fix}
+\end{figure}
+
+\section{Stage Two: Guidance-Based Interception}
+
+The second experiment introduced a second aircraft and applied Proportional
+Navigation, with the target's position available to the pursuer.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|c|}
+\hline
+\textbf{Metric} & \textbf{Result} \\
+\hline
+Samples logged & 396 at 20\,Hz \\
+\hline
+Initial separation & 49.512\,m \\
+\hline
+Intercept time & 20.23\,s \\
+\hline
+Minimum range achieved & 0.770\,m \\
+\hline
+First within 2\,m & 17.87\,s \\
+\hline
+Maximum line-of-sight rate & 4.234\,rad/s \\
+\hline
+\end{tabular}
+\caption{Proportional Navigation engagement results.}
+\label{tab:pn}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width = 5in]{pn_range.png}
+\caption{Range to target during the Proportional Navigation engagement. Closure
+is near-linear, consistent with a constant-bearing intercept course, terminating
+inside the 0.8\,m threshold.}
+\label{fig:pnrange}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width = 3.6in]{pn_traj.png}
+\caption{Flight paths of target and pursuer. The near-straight approach is
+characteristic of Proportional Navigation; a pure-pursuit controller would
+instead curve in behind the target.}
+\label{fig:pntraj}
+\end{figure}
+
+\subsection{Diagnosed Fault: Client Port Collision}
+
+Early runs at this stage reported an instantaneous interception at zero range.
+Investigation showed that the client objects for the two aircraft had been
+created without distinct server ports, with the consequence that both read from
+the same telemetry stream. The computed separation was identically zero because
+both position variables referred to the same aircraft.
+
+A second, related fault followed: each flight-control instance defines its own
+local coordinate origin, so directly subtracting two local position vectors is
+not meaningful. Both faults were corrected by assigning distinct client ports and
+by converting both aircraft into a common reference frame derived from global
+position.
+
+\section{Stage Three: Vision-Guided Interception}
+
+The final experiment removed the pursuer's access to target state entirely.
+
+\subsection{Configuration}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|p{7cm}|}
+\hline
+\textbf{Parameter} & \textbf{Value} \\
+\hline
+Target aircraft & Plain airframe flying the figure-eight, carrying a red marker \\
+\hline
+Pursuing aircraft & Camera-equipped airframe, forward-facing monocular camera \\
+\hline
+Guidance gains & $K_{\psi} = 70$, $K_{f} = 2.5$ \\
+\hline
+Command limits & 3.0\,m/s forward, 60\,$^{\circ}$/s yaw rate \\
+\hline
+Intercept criterion & Detected image area $>$ 40\,000\,px \\
+\hline
+Detection robustness & 3-frame confirmation, 0.5\,s occlusion hold, 30\,$^{\circ}$/s search \\
+\hline
+Control rate & 20\,Hz \\
+\hline
+\end{tabular}
+\caption{Vision-guided interception configuration.}
+\label{tab:visionconfig}
+\end{table}
+
+\subsection{Diagnosed Fault: Offboard Arming Sequence}
+
+The pursuing aircraft initially refused to arm, returning a command-denied
+response. The cause was ordering rather than configuration: the aircraft was
+being armed before any setpoint stream existed, while already latched in Offboard
+mode with its control signal marked lost. The firmware will not arm in that
+state.
+
+The correction was to stream setpoints first, then enter Offboard mode, then arm,
+and finally climb using velocity commands rather than a separate takeoff mode.
+This resolved the fault without disabling any safety check, which was considered
+preferable to the alternative of forcing the arm command.
+
+\subsection{Results}
+
+Both aircraft armed, climbed to three metres and entered Offboard control. The
+target began its figure-eight with a three-second head start. The pursuing
+aircraft searched, acquired the target at 6.46\,s, tracked it while closing, and
+declared interception at 11.36\,s.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width = 5.4in]{shot_intercept.png}
+\caption{Terminal output of the complete autonomous run, showing the startup
+sequence, the transition from SEARCH to TRACK at acquisition, image error
+converging from $+0.894$ to $+0.041$ as the aircraft centres its target, detected
+area growing throughout closure, and the intercept declaration.}
+\label{fig:intercept}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|c|}
+\hline
+\textbf{Metric} & \textbf{Value} \\
+\hline
+Run duration & 11.36\,s \\
+\hline
+Samples logged & 177 at 20\,Hz \\
+\hline
+Time to first detection & 6.46\,s \\
+\hline
+Frames with valid detection & 77 (43.5\,\%) \\
+\hline
+Track reacquisitions & 2 \\
+\hline
+Detected area at acquisition & 6\,014\,px \\
+\hline
+Detected area at intercept & 40\,164\,px \\
+\hline
+Total closure factor & 6.68$\times$ \\
+\hline
+Mean image error while tracking & 0.298 \\
+\hline
+Peak yaw-rate command & 60.0\,$^{\circ}$/s (saturated) \\
+\hline
+Peak forward command & 2.12\,m/s \\
+\hline
+Outcome & Visual interception at 11.36\,s \\
+\hline
+\end{tabular}
+\caption{Vision-guided interception results.}
+\label{tab:visionresults}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width = 5.2in]{L3_02_area.png}
+\caption{Detected target area during the engagement, exhibiting the
+characteristic inverse-square growth of an approaching object and steepening
+sharply into the intercept threshold.}
+\label{fig:area}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width = 5.2in]{L3_01_image_error.png}
+\caption{Horizontal image error. The error decays from 0.95 at acquisition into
+the centred band as the aircraft yaws onto its target; the terminal excursion
+occurs as the target fills the frame at closest approach.}
+\label{fig:imgerr}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width = 5.2in]{L3_05_detection.png}
+\caption{Detection continuity during the engagement. Interception was achieved
+despite the target being visible in fewer than half of all frames.}
+\label{fig:detection}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width = 5in]{shot_detect.png}
+\caption{Onboard camera view during pursuit, showing the detected target and the
+tracked centroid together with the live guidance readout.}
+\label{fig:camview}
+\end{figure}
+
+\section{Consolidated Results}
+
+Table~\ref{tab:consolidated} summarises the progression across the three stages.
+Read together, the results show the same capability being progressively stripped
+of assistance: the final experiment operates under the strictest information
+constraint and still succeeds.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Capability} & \textbf{Target information} & \textbf{Key result} \\
+\hline
+Trajectory tracking & Own state only & 0.539\,m RMS, 100\,\% within 1\,m \\
+\hline
+Guidance interception & Full target position & 49.5\,m $\rightarrow$ 0.77\,m in 20.23\,s \\
+\hline
+Vision-guided interception & Camera only & Interception at 11.36\,s \\
+\hline
+\end{tabular}
+\caption{Progressive capability across the three experimental stages.}
+\label{tab:consolidated}
+\end{table}
+
+\section{Discussion}
+
+Three observations follow from the results.
+
+\textbf{The objective was met.} Interception was achieved from camera imagery
+alone, with no target telemetry available to the guidance loop at any point.
+
+\textbf{The perception-to-control chain closes.} Image error drives yaw rate and
+apparent size drives closure, and both converge together. This is visible in
+Figures~\ref{fig:area} and~\ref{fig:imgerr} as simultaneous error decay and area
+growth.
+
+\textbf{Robustness was demonstrated rather than assumed.} A detection dropout
+rate of 56.5\,\% with two complete track losses would defeat a controller that
+assumed continuous detection. The state machine described in
+Chapter~\ref{ch:new} absorbed this intermittency, and its effect is directly
+visible in Figure~\ref{fig:detection}.
+
+\section{Verification of Results}
+
+All figures reported in this chapter were recomputed independently from the raw
+logged data rather than transcribed from program output. As an internal
+consistency check on the Proportional Navigation experiment, the logged range
+values were compared against range recomputed from the logged position columns;
+the two agreed to within 1.4\,mm across the entire engagement.

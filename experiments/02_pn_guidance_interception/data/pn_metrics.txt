@@ -1,0 +1,26 @@
+GUIDANCE-BASED PURSUIT - PURSUIT / INTERCEPTION
+
+Parameters
+NAV_CONSTANT = 4.0
+PURSUER_SPEED = 3.0 m/s
+INTERCEPT_RADIUS = 0.8 m
+CONTROL_HZ = 20 Hz
+
+Run summary
+Samples: 396
+Logged duration: 20.230 s
+Initial logged range: 49.512 m
+Minimum logged range: 0.770 m
+Final logged range: 0.770 m
+Time of minimum: 20.230 s
+First below 2 m: 17.870 s
+First below 1 m: 20.080 s
+First below 0.8 m: 20.230 s
+Maximum |LOS rate|: 4.2342 rad/s
+RMS LOS rate: 0.5542 rad/s
+Average command speed: 3.0000 m/s
+Maximum command speed: 3.0005 m/s
+Target distance: 34.061 m
+Pursuer distance: 58.715 m
+Mean range consistency error: 0.000421 m
+Maximum range consistency error: 0.001444 m

@@ -1,0 +1,117 @@
+\section{The Area of Work}
+
+Unmanned aerial vehicles have moved from remotely piloted platforms to
+increasingly autonomous systems capable of executing missions with limited or no
+human intervention. A significant proportion of the remaining difficulty lies not
+in flight control itself, which is largely a solved problem for multirotor
+platforms, but in \emph{autonomy}: the ability of an aircraft to sense its
+environment, interpret what it senses, and act on that interpretation without
+external assistance.
+
+This project sits at the intersection of three such areas. The first is
+\emph{guidance}, the problem of steering one vehicle so as to reach another that
+is itself moving. The second is \emph{machine perception}, the problem of
+extracting usable state information from raw sensor data, in this case camera
+imagery. The third is \emph{closed-loop autonomous control}, in which perception
+and guidance are combined into a single continuously executing loop whose output
+directly commands the vehicle.
+
+The specific capability addressed here is autonomous interception of a
+manoeuvring aerial target using only passive onboard vision. It is representative
+of a class of problems in which the object of interest is uncooperative: it
+transmits no telemetry, it does not announce its position, and it may be
+manoeuvring unpredictably. Under these conditions the pursuing aircraft has
+access to nothing except what its own sensors can observe.
+
+\section{Problem Addressed}
+
+The problem addressed in this work is stated as follows.
+
+\begin{quote}
+\emph{Design, implement and experimentally validate an autonomous aerial system in
+which one unmanned aircraft detects a second, independently manoeuvring aircraft
+using only its onboard camera, and autonomously guides itself to intercept that
+target, with no access to the target's telemetry, position or velocity.}
+\end{quote}
+
+Three constraints make this problem non-trivial.
+
+\textbf{The target is moving and its motion is not known in advance.} A
+controller that responds only to present error will lag a moving reference
+permanently, and the lag is greatest precisely where the target manoeuvres most
+sharply. Interception therefore requires a guidance formulation that accounts for
+relative motion rather than relative position alone.
+
+\textbf{Range is not directly observable.} A single camera measures bearing, not
+distance. Any closure logic must therefore infer range indirectly, from a
+quantity the camera can actually measure.
+
+\textbf{Perception is intermittent and unreliable.} A moving target observed from
+a moving platform leaves the camera field of view frequently. A control law that
+assumes continuous, clean detections will fail in practice regardless of how well
+the guidance mathematics is formulated.
+
+\section{Existing Systems}
+
+\subsection{Cooperative and Data-Linked Interception}
+
+Where the target cooperates, or where an external sensor network can track both
+vehicles, the interception problem reduces to a guidance problem alone. The
+pursuing vehicle is supplied with the target's position, and classical guidance
+laws can be applied directly. Motion-capture-based multi-vehicle laboratories and
+formation-flight demonstrations that rely on a shared data link fall into this
+category. These systems achieve high precision, but the assumption of a
+cooperative or externally instrumented target does not hold for the counter-UAV
+case, which is precisely where the capability is most needed.
+
+\subsection{Ground-Based Detection and Tracking}
+
+Counter-UAV installations typically detect intruding aircraft using ground-based
+radar, acoustic arrays or fixed optical sensors, and then cue an effector. These
+systems place the sensing burden on fixed infrastructure rather than on the
+interceptor. They are effective within their coverage volume but do not confer
+autonomy on the interceptor itself, which remains dependent on the ground
+station.
+
+\subsection{Onboard Vision-Based Approaches}
+
+Onboard visual servoing, in which control commands are computed directly from
+image measurements, removes the dependence on both target cooperation and ground
+infrastructure. The approach is well established for stationary or slowly moving
+targets, particularly for landing on visual markers. Extending it to interception
+of a manoeuvring aerial target introduces the additional difficulties of
+intermittent detection, unknown range and a reference that moves faster than the
+perception pipeline can comfortably follow. This is the gap the present work
+addresses.
+
+\section{Objectives}
+
+The objectives of this project were:
+
+\begin{enumerate}
+\item To establish a working simulation environment in which two independent
+autonomous aircraft can operate simultaneously within a shared physics world.
+\item To implement and validate closed-loop trajectory tracking of a continuously
+moving reference, establishing the underlying control structure.
+\item To implement and validate guidance-based interception between two aircraft
+using a classical guidance law, with target state available.
+\item To implement and validate a perception pipeline capable of detecting a
+target in rendered camera imagery and converting that detection into flight
+commands.
+\item To combine the guidance and perception capabilities such that interception
+is achieved using camera imagery alone, and to characterise the resulting
+performance quantitatively from recorded flight data.
+\end{enumerate}
+
+\section{Organisation of the Report}
+
+Chapter~\ref{ch:reversible} reviews the relevant literature on guidance laws,
+visual servoing, and simulation environments for autonomous flight.
+Chapter~\ref{ch:new} describes the proposed system: its architecture, the
+software implementation of the guidance loop, and the staged methodology by which
+each capability was established and validated.
+Chapter~\ref{ch:result} presents the experimental results obtained at each stage,
+culminating in the vision-guided interception result, together with the
+engineering faults diagnosed during development.
+Chapter~\ref{ch:conclude} draws conclusions, states the limitations of the work,
+and identifies directions for further development.

@@ -1,0 +1,111 @@
+\section{Introduction}
+
+This chapter reviews the three bodies of work on which the present project
+builds: classical guidance laws for interception, visual servo control, and
+open-source simulation environments for autonomous flight development.
+
+\section{Guidance Laws for Interception}
+
+The problem of steering one vehicle to intercept another has a long history in
+aerospace engineering, and the classical treatments remain directly applicable.
+
+The simplest formulation is \emph{pure pursuit}, in which the pursuing vehicle
+continuously orients its velocity vector toward the target's present position.
+Pure pursuit is trivial to implement and requires only a bearing measurement, but
+against a moving target it produces a curved tail-chase trajectory: the pursuer
+is always heading toward where the target \emph{was}, and the required turn rate
+grows without bound as range decreases. For a target moving at a comparable
+speed, pure pursuit may never close at all.
+
+\emph{Proportional Navigation} addresses this deficiency and is the basis of most
+practical interception systems~\cite{zarchan2012tactical}. Rather than steering
+toward the target's present position, the law commands an acceleration
+perpendicular to the line of sight, proportional to the rotation rate of that
+line of sight:
+
+\begin{equation}
+a_{cmd} = N \, V_{c} \, \dot{\lambda}
+\end{equation}
+
+where $N$ is the navigation constant, $V_c$ is the closing velocity, and
+$\dot{\lambda}$ is the line-of-sight rate. The underlying geometric insight is
+that if the bearing to a target remains constant while range decreases, the two
+bodies are on a collision course. Proportional Navigation therefore acts to drive
+the line-of-sight rate to zero, producing a near-straight intercept trajectory
+that anticipates the target's future position. Values of $N$ between three and
+five are typical in practice~\cite{siouris2004missile}.
+
+The principal requirement of Proportional Navigation is a reliable estimate of
+the line-of-sight rate. In systems where the target's state is obtained from a
+radar or a data link, this estimate is readily available. Where the bearing is
+derived from a vision system, the measurement is considerably noisier, and
+differentiating it directly amplifies that noise. This limitation is directly
+relevant to the present work and is discussed in Chapter~\ref{ch:result}.
+
+\section{Visual Servo Control}
+
+Visual servoing is the use of visual measurements directly within a feedback
+control loop~\cite{hutchinson1996tutorial}. The field distinguishes two broad
+formulations~\cite{chaumette2006visual}.
+
+In \emph{position-based visual servoing}, the image is first used to estimate the
+pose of the target in three-dimensional space, and control is then performed in
+Cartesian coordinates. This approach produces intuitive trajectories but depends
+on an accurate camera model and on reliable pose reconstruction, which is
+difficult from a single camera without prior knowledge of target geometry.
+
+In \emph{image-based visual servoing}, control is computed directly from
+measurements in the image plane, with no intermediate pose estimation. The error
+signal is expressed in pixels, and the control law maps this error onto vehicle
+motion. This formulation avoids pose reconstruction entirely and is
+correspondingly more robust to calibration error, at the cost of less predictable
+Cartesian trajectories. The approach adopted in this project is image-based.
+
+A recurring difficulty in monocular visual servoing is the unobservability of
+range. A single camera provides bearing but not distance. A standard mitigation,
+adopted here, is to use the apparent size of a target of known or assumed
+physical dimension as an inverse proxy for range, since apparent area scales
+approximately with the inverse square of distance~\cite{corke2011robotics}. This
+is an approximation rather than a measurement, and its limitations are stated
+explicitly in Chapter~\ref{ch:conclude}.
+
+The image-processing operations required for target detection in this project
+(colour-space thresholding, morphological filtering, contour extraction and image
+moment computation) are standard and are provided by the OpenCV
+library~\cite{bradski2000opencv}.
+
+\section{Simulation Environments for Autonomous Flight}
+
+Development and testing of autonomous flight software on physical aircraft is
+expensive and hazardous, particularly where the software under test can command
+the vehicle directly. Software-in-the-loop simulation addresses this by executing
+the actual flight-control firmware against a simulated vehicle and simulated
+sensors.
+
+PX4 is an open-source flight-control platform used both in research and in
+production unmanned systems~\cite{meier2015px4}. It supports a
+software-in-the-loop mode in which the complete firmware, including its
+estimator, controllers and mode logic, runs as a host process communicating with
+an external physics simulator. Because the same firmware runs in simulation and
+on hardware, software validated in simulation transfers to physical vehicles with
+comparatively little modification.
+
+Gazebo provides the physics simulation and sensor
+modelling~\cite{koenig2004design}, including rendered camera imagery, which is
+the sensing modality required by this project. The combination of PX4 and Gazebo
+permits multiple independent vehicle instances to operate within a single shared
+world, which is a prerequisite for any two-vehicle experiment.
+
+Communication between external software and PX4 uses the MAVLink protocol.
+MAVSDK provides a higher-level programming interface to MAVLink, including an
+Offboard control mode in which an external process supplies continuous velocity
+or position setpoints that the firmware executes. This is the mechanism by which
+the guidance controller developed in this project commands the aircraft.
+
+\section{Summary}
+
+The literature provides mature solutions to the guidance problem when target
+state is available, and mature solutions to the visual servoing problem for
+static or slowly moving targets. The combination, in which a manoeuvring aerial
+target must be intercepted using vision alone under intermittent detection, is
+where the practical difficulties of the present work arise.

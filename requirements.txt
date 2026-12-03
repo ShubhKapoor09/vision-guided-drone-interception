@@ -1,0 +1,8 @@
+# Analysis scripts (reproduce every metric and figure from the raw logs)
+numpy>=1.24
+matplotlib>=3.7
+
+# Live simulation only
+mavsdk>=1.4
+opencv-python>=4.8
+# gz.transport13 / gz.msgs10 Python bindings are installed with Gazebo Harmonic (not via pip)

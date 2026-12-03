@@ -1,0 +1,205 @@
+\section{System Overview}
+
+The proposed system comprises two independent PX4 flight-control instances
+sharing a single Gazebo physics world, and an external Python guidance process
+that closes the loop from camera imagery to flight commands. The target aircraft
+flies a predetermined trajectory; the pursuing aircraft carries a forward-facing
+monocular camera and must locate and intercept the target from imagery alone.
+
+The complete architecture is shown in Figure~\ref{fig:arch}.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width = 6in]{arch.png}
+\caption{System architecture. Top: the two vehicles and the simulation
+environment that couples them. Middle: the guidance loop executed at 20\,Hz.
+Bottom: the detection state machine governing behaviour when the target is
+visible, briefly occluded, or lost.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|p{9cm}|}
+\hline
+\textbf{Component} & \textbf{Role} \\
+\hline
+PX4 SITL ($\times$2) & Independent flight-control firmware instances, one per aircraft, sharing one physics world \\
+\hline
+Gazebo & Physics, sensor simulation and camera rendering \\
+\hline
+MAVSDK-Python & Command interface to each aircraft over MAVLink, with per-vehicle client isolation \\
+\hline
+OpenCV & Colour-space target detection and centroid extraction \\
+\hline
+Gazebo Transport & Direct camera image transport into Python without additional middleware \\
+\hline
+\end{tabular}
+\caption{System components and their roles.}
+\label{tab:components}
+\end{table}
+
+\section{Information Isolation}
+
+The central design constraint is that the pursuing aircraft must not know where
+the target is except by observing it. This is enforced structurally rather than
+by convention: the guidance controller subscribes only to the pursuing aircraft's
+own camera topic, and the target's position never enters its address space.
+
+One aspect of the implementation requires explicit statement. The simulated
+airframe carries no high-contrast surface and is therefore not reliably
+detectable by colour-based segmentation. A red marker object is consequently held
+on the target by a separate process, so that the target presents a detectable
+visual signature. That process communicates nothing to the guidance controller.
+It is a property of the simulated world, equivalent to painting the target
+aircraft, and not a channel of information to the pursuer.
+
+\section{Trajectory Generation}
+
+The target follows a figure-eight defined analytically as a Lissajous curve:
+
+\begin{equation}
+n(t) = A \sin(\omega t), \qquad e(t) = B \sin(2 \omega t)
+\end{equation}
+
+with $A = 3.0$\,m, $B = 1.5$\,m and $\omega = 0.45$\,rad/s. Because the
+trajectory is analytic, its velocity is available in closed form by
+differentiation:
+
+\begin{equation}
+\dot{n}(t) = A \omega \cos(\omega t), \qquad
+\dot{e}(t) = 2 B \omega \cos(2 \omega t)
+\end{equation}
+
+This property is used directly in the trajectory-tracking controller described
+below.
+
+\section{Trajectory-Tracking Controller}
+
+An initial controller using position-error feedback alone was found to be
+inadequate. A feedback controller can respond only to error that has already
+appeared, so against a continuously moving reference it lags permanently, with
+the lag greatest at points of highest trajectory curvature. Integral action
+compounded the problem, accumulating during sustained lag.
+
+The adopted formulation combines an analytic feedforward term with
+proportional-derivative feedback:
+
+\begin{equation}
+v_{cmd} = v_{ff}(t) + K_p \, e + K_d \, \dot{e}
+\end{equation}
+
+where $v_{ff}(t)$ is the trajectory velocity obtained by differentiation. The
+feedforward term supplies the velocity the trajectory itself requires, leaving
+the feedback terms to correct only the small residual error. This is the same
+structure used within the PX4 position controller itself.
+
+\section{Guidance Formulation}
+
+Two guidance formulations were implemented at different stages of the work.
+
+\subsection{Proportional Navigation}
+
+Where the target's position is available, Proportional Navigation is used, with
+navigation constant $N = 4.0$ and a pursuer cruise speed of 3.0\,m/s. The
+line-of-sight angle $\lambda$ is computed from the relative position of the two
+aircraft in the horizontal plane, and its rate obtained by finite difference with
+appropriate angle wrapping. The commanded heading is advanced from the
+line-of-sight bearing in proportion to the measured line-of-sight rate.
+
+\subsection{Vision-Based Pursuit Steering}
+
+Where only camera measurements are available, a pursuit-steering formulation is
+used instead. Horizontal image error drives yaw rate:
+
+\begin{equation}
+\varepsilon_x = \frac{c_x - w/2}{w/2}, \qquad
+\dot{\psi}_{cmd} = \mathrm{clip}\left( K_{\psi} \, \varepsilon_x,\;
+-\dot{\psi}_{max},\; +\dot{\psi}_{max} \right)
+\end{equation}
+
+where $c_x$ is the horizontal pixel coordinate of the detected target centroid
+and $w$ is the image width. A monocular camera cannot measure range, so the
+detected blob area $\mathcal{A}$ is used as an inverse range proxy governing
+forward closure:
+
+\begin{equation}
+v_{fwd} = \mathrm{clip}\left( K_{f}
+\left(1 - \frac{\mathcal{A}}{\mathcal{A}^{*}}\right),\; 0,\; v_{max} \right)
+\end{equation}
+
+Forward speed therefore decays to zero as the target fills the frame, and the
+same quantity supplies the intercept criterion, $\mathcal{A} > \mathcal{A}^{*}$.
+
+Proportional Navigation was not used in the vision-based case. The law requires a
+clean line-of-sight rate, and differentiating a vision-derived bearing produces
+an estimate too noisy to use without filtering. This is a deliberate
+simplification and is revisited in Chapter~\ref{ch:conclude}.
+
+\section{Guidance Loop Implementation}
+
+The guidance controller is a single asynchronous Python program executing at
+20\,Hz. Each iteration performs six operations:
+
+\begin{enumerate}
+\item \textbf{Acquire.} Read the most recent camera frame from the shared
+transport buffer.
+\item \textbf{Detect.} Threshold the frame in HSV colour space and extract the
+largest contour exceeding a minimum area. Red spans the hue boundary, so two
+threshold bands are required.
+\item \textbf{Measure.} Compute the centroid from image moments and the area from
+the contour.
+\item \textbf{Decide.} Arbitrate on detection continuity using the state machine
+described below.
+\item \textbf{Command.} Map image error and apparent area onto body-frame forward
+velocity and yaw rate.
+\item \textbf{Actuate.} Transmit the result as an Offboard setpoint via MAVSDK.
+\end{enumerate}
+
+\section{Detection State Machine}
+
+A colour detector observing a moving target from a moving platform does not
+produce continuous, reliable detections. Three behaviours are therefore required,
+shown in the lower portion of Figure~\ref{fig:arch}:
+
+\begin{itemize}
+\item \textbf{ACQUIRING.} A detection must persist for three consecutive frames
+before the aircraft acts on it, rejecting single-frame false positives.
+\item \textbf{HOLD.} If detection is lost for less than half a second, the last
+commanded yaw rate is maintained. A brief occlusion does not discard an otherwise
+valid track.
+\item \textbf{SEARCH.} After sustained loss, the aircraft yaws slowly to
+reacquire rather than continuing blind.
+\end{itemize}
+
+This mechanism proved essential rather than cosmetic, for reasons quantified in
+Chapter~\ref{ch:result}.
+
+\section{Flight Mode Sequencing}
+
+PX4 refuses to arm a vehicle latched in Offboard mode whose control signal is
+marked lost. The required sequence is therefore to stream setpoints first, then
+enter Offboard mode, then arm, and finally climb using velocity setpoints. The
+firmware's dedicated takeoff mode is not used for either aircraft: both are
+velocity-controlled throughout, and combining takeoff mode with a subsequent
+forced transition to Offboard produces mode conflict. This ordering is the
+subject of one of the diagnosed faults reported in Chapter~\ref{ch:result}.
+
+\section{Experimental Method}
+
+The system was developed and validated in three stages, each independently
+verified before the next was attempted:
+
+\begin{enumerate}
+\item \textbf{Trajectory tracking.} A single aircraft tracking a continuously
+moving analytic reference, establishing the control structure.
+\item \textbf{Guidance-based interception.} Two aircraft, with the target's
+position available to the pursuer, isolating the guidance problem from the
+perception problem.
+\item \textbf{Vision-guided interception.} Two aircraft, with the pursuer
+restricted to camera measurements alone.
+\end{enumerate}
+
+All flights were logged at the full 20\,Hz control rate. Every reported metric
+was recomputed independently from the raw logs rather than transcribed from
+program output.

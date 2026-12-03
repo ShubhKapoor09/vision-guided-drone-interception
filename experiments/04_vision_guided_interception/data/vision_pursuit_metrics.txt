@@ -1,0 +1,32 @@
+VISION-GUIDED PURSUIT: RUN METRICS
+=======================================================
+Log file:                    vision_pursuit_log.csv
+Total samples:               177
+Run duration:                11.36 s
+
+DETECTION
+-------------------------------------------------------
+Frames with detection:       77 (43.5 %)
+Detection dropout:           56.5 %
+Reacquisitions:              2
+Time to first detection:     6.46 s
+
+CLOSURE (blob area as inverse range proxy)
+-------------------------------------------------------
+Area at acquisition:         6014 px
+Final area while tracking:   31500 px
+Growth during tracking:      5.24x
+Area at intercept:           40164 px
+Total closure factor:        6.68x
+
+CONTROL COMMANDS
+-------------------------------------------------------
+Max |yaw rate|:              60.0 deg/s
+Max forward velocity:        2.12 m/s
+Mean forward (TRACK only):   1.78 m/s
+Max |image x-error|:         0.950
+Mean |image x-error|:        0.302
+
+OUTCOME
+-------------------------------------------------------
+VISUAL INTERCEPT at:         11.36 s

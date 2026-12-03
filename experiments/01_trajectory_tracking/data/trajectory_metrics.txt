@@ -1,0 +1,17 @@
+AUTONOMOUS FLIGHT PERFORMANCE ANALYSIS
+============================================================
+
+Samples: 273
+Duration: 13.960 s
+Mean error: 0.5574 m
+RMS error: 0.5849 m
+95th percentile error: 0.7770 m
+Maximum error: 0.8870 m
+Maximum error time: 0.770 s
+Within 0.25 m: 6.59%
+Within 0.50 m: 35.90%
+Within 1.00 m: 100.00%
+Average commanded speed: 1.7156 m/s
+Maximum commanded speed: 2.7743 m/s
+Desired trajectory distance: 18.2896 m
+Actual trajectory distance: 21.7360 m

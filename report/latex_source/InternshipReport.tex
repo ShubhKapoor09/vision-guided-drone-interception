@@ -1,0 +1,174 @@
+%  $Description: Thesis
+%  $Author: xxx $
+%  $Date: xxx  $
+%  $Revision: 0.0 $
+
+\documentclass[11pt]{book}
+\usepackage{LNMIIT_BTP}
+
+%% ---------------------------------------------------------------------
+%% Compatibility patches for LNMIIT_BTP.sty under current LaTeX.
+%% The supplied style file predates several LaTeX kernel changes. The
+%% style file itself is left exactly as provided; all fixes are here.
+%%
+%% (1) The style file's \@xfloat opens a plain \vbox\bgroup, but the
+%%     modern \end@float closes floats with \color@endbox, which expects
+%%     a colour group. Every figure and table otherwise raises
+%%     "Too many }'s". Restored to the kernel definition.
+%%
+%% (2) The style file writes three-argument \contentsline entries
+%%     (pre-2020 convention); current kernels expect four, causing the
+%%     table of contents to overrun the end of the .toc file.
+%% ---------------------------------------------------------------------
+\makeatletter
+\def\@xfloat#1[#2]{%
+  \@nodocument
+  \def\@captype{#1}%
+  \def\@fps{#2}%
+  \@onelevel@sanitize\@fps
+  \def\reserved@b{!}%
+  \ifx\reserved@b\@fps
+    \@fpsadddefault
+  \else
+    \ifx\@fps\@empty \@fpsadddefault \fi
+  \fi
+  \ifhmode
+    \@bsphack
+    \@floatpenalty -\@Mii
+  \else
+    \@floatpenalty-\@Miii
+  \fi
+  \ifinner
+    \@parmoderr\@floatpenalty\z@
+  \else
+    \@next\@currbox\@freelist
+      {\@tempcnta \sixt@@n
+       \expandafter \@tfor \expandafter \reserved@a
+         \expandafter :\expandafter =\@fps \do
+        {\if \reserved@a h\ifodd \@tempcnta \else \advance \@tempcnta \@ne \fi \fi
+         \if \reserved@a t\@setfpsbit \tw@ \fi
+         \if \reserved@a b\@setfpsbit 4\relax \fi
+         \if \reserved@a p\@setfpsbit 8\relax \fi
+         \if \reserved@a !%
+           \ifnum \@tempcnta>15 \advance\@tempcnta -\sixt@@n\relax \fi
+         \fi}%
+       \@tempcnta\count\@currbox
+       \advance\@tempcnta\@ne
+       \global\count\@currbox\@tempcnta}%
+      \@fltovf
+  \fi
+  \global\setbox\@currbox
+    \color@vbox
+      \normalcolor
+      \vbox\bgroup
+        \def\baselinestretch{1}%
+        \ifx\undefined\selectfont \small\normalsize \else \@newbaseline \fi
+        \boxmaxdepth\z@
+        \hsize\columnwidth
+        \@parboxrestore
+        \@floatboxreset
+}
+\renewcommand{\contentsline}[3]{\csname l@#1\endcsname{#2}{#3}}
+\makeatother
+\usepackage{times}
+\usepackage{epsfig}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{latexsym}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{algorithm2e}
+\usepackage{graphicx}
+\usepackage[english]{babel}
+\usepackage{blindtext}
+\graphicspath{{Figures/}{./}} % To include images in other directories
+%\usepackage{setspace}
+
+\long\def\symbolfootnote[#1]#2{\begingroup%
+\def\thefootnote{\fnsymbol{footnote}}\footnote[#1]{#2}\endgroup}
+\renewcommand{\baselinestretch}{1.2}
+\onecolumn
+%--------------------------------------------------------
+
+\begin{document}
+\pagenumbering{roman}
+
+%%Cover Page
+ 
+
+%% TITLE PAGE
+ \input{titlePage.tex}
+
+
+%% COPYRIGHT PAGE
+\newpage
+ \thispagestyle{empty}
+\renewcommand{\thesisdedication}{{\large Copyright \copyright~~ The LNMIIT 2025\\}{\large All Rights Reserved\\}}
+\thesisdedicationpage
+
+%% CERTIFICATE PAGE
+\input{certificate.tex}
+
+%%% DEDICATION PAGE
+\newpage
+\thispagestyle{empty}
+\renewcommand{\thesisdedication}{\large Dedicated to my family and my teachers }
+\thesisdedicationpage
+
+%\mastersthesis
+%\renewcommand{\baselinestretch}{1.5}
+
+% ACKNOWLEDGEMENTS PAGE
+\chapter*{Acknowledgments}
+\label{ch:ack}
+\input{acknowledgements.tex}
+
+% Abstract
+\chapter*{Abstract}
+\label{ch:ack}
+\input{abstract.tex}
+
+
+%--------------------------------------------------------
+\tableofcontents
+%\listoffigures
+%\listoftables
+
+%----------------------------------------------------
+\chapter{Introduction}
+\label{ch:intro}
+\input{Chapter1.tex}
+
+\chapter{Literature Survey}
+\label{ch:reversible}
+\input{Chapter2.tex}
+
+\chapter{Proposed Work}
+\label{ch:new}
+\input{Chapter3.tex}
+
+\chapter{Simulation and Results}
+\label{ch:result}
+\input{Chapter4.tex}
+
+\chapter{Conclusions and Future Work}
+\label{ch:conclude}
+\input{conclusion.tex}
+
+
+%--------------------------------------------------------
+
+%--------------------------------------------------------
+%%% Optional appendix
+%\appendix
+%\chapter{}
+%\label{}
+
+%--------------------------------------------------------
+% Recommended 'Related Publication'
+%--------------------------------------------------------
+
+\bibliographystyle{latex8}
+\bibliography{sampleBib} 
+
+\end{document}

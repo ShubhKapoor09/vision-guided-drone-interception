@@ -1,0 +1,82 @@
+GUIDANCE-BASED PURSUIT — RUN 1 VERIFIED TERMINAL RESULTS
+
+Source: user's actual Terminal output from the completed PX4/Gazebo Layer-1 run.
+
+Controller / setup
+- TARGET MAVSDK address: udpin://0.0.0.0:14541
+- PURSUER MAVSDK address: udpin://0.0.0.0:14542
+- MAVSDK server ports: TARGET 50051, PURSUER 50052
+- NAV_CONSTANT = 4.0
+- PURSUER_SPEED = 3.0 m/s
+- INTERCEPT_RADIUS = 0.8 m
+- CONTROL_HZ = 20 Hz
+
+Observed run
+- Both TARGET and PURSUER connected successfully.
+- Both passed position-estimate checks.
+- Both took off to 3.0 m.
+- Both entered Offboard.
+- Shared global reference was initialized.
+- Range and LOS changed continuously during pursuit.
+- Intercept was declared at t = 20.2 s with range = 0.77 m.
+- Run completed with both drones landing.
+
+Quantitative values directly observed from terminal:
+- samples = 396
+- initial range = 49.512 m
+- minimum range = 0.77 m
+- final range = 0.77 m
+- time of minimum = 20.23 s
+- maximum |LOS rate| = 4.2342 rad/s
+
+Selected range trajectory from terminal:
+t=0.0  range=49.51 m
+t=1.0  range=49.05 m
+t=2.0  range=48.04 m
+t=3.0  range=46.43 m
+t=4.0  range=43.19 m
+t=5.0  range=38.62 m
+t=6.0  range=33.54 m
+t=7.0  range=29.71 m
+t=8.0  range=27.42 m
+t=9.0  range=26.17 m
+t=10.0 range=24.44 m
+t=11.0 range=21.47 m
+t=12.0 range=17.04 m
+t=13.0 range=12.71 m
+t=14.0 range=9.26 m
+t=15.0 range=7.28 m
+t=16.0 range=5.82 m
+t=17.0 range=4.17 m
+t=18.0 range=1.51 m
+t=19.0 range=1.41 m
+t=20.0 range=1.01 m
+t=20.2 range=0.77 m  -> INTERCEPT
+
+Selected LOS values:
+t=0.0  -83.2 deg
+t=1.0  -82.1 deg
+t=2.0  -82.1 deg
+t=3.0  -83.0 deg
+t=4.0  -84.8 deg
+t=5.0  -87.0 deg
+t=6.0  -89.4 deg
+t=7.0  -91.4 deg
+t=8.0  -92.5 deg
+t=9.0  -92.4 deg
+t=10.0 -91.0 deg
+t=11.0 -88.2 deg
+t=12.0 -83.3 deg
+t=13.0 -75.7 deg
+t=14.0 -67.0 deg
+t=15.0 -64.4 deg
+t=16.0 -71.3 deg
+t=17.0 -85.7 deg
+t=18.0 -129.8 deg
+t=19.0 +121.0 deg
+t=20.0 +143.4 deg
+
+Important interpretation caveat:
+The logged initial range of 49.512 m should be reconciled against the Gazebo world geometry before making a strong claim about absolute cross-vehicle distance accuracy. The run is still valid evidence that the controller received changing geometry and achieved the configured logged intercept condition, but the frame/conversion should be independently validated before presenting the range as a physically verified world-frame measurement.
+
+Do not fabricate any additional metrics from these terminal excerpts. Run the supplied analysis script against the complete pursuit_log_LAYER1_RUN1.csv to obtain the full quantitative result set.

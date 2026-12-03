@@ -1,0 +1,132 @@
+\section{Conclusions}
+
+The objective set out in Chapter~\ref{ch:intro} was achieved. An autonomous
+aircraft acquired a second, independently manoeuvring aircraft using only its
+onboard camera, tracked it through intermittent visibility, closed range under
+its own guidance, and declared interception at 11.36\,s, with no access at any
+point to the target's telemetry.
+
+The result rests on three capabilities established and validated in sequence.
+Closed-loop trajectory tracking established the underlying control structure and
+achieved 0.539\,m RMS error against a continuously moving reference.
+Guidance-based interception validated the guidance problem in isolation, closing
+from 49.512\,m to 0.770\,m. Camera-based servoing validated the perception chain
+independently. Each was proven separately before being combined, and it is
+largely because of this that the final integration remained diagnosable when it
+did not work immediately.
+
+Beyond the interception result itself, the most transferable outcome of this work
+is the method by which its failures were resolved. Three distinct faults were
+encountered: an inverted sign convention that converted the altitude loop into
+positive feedback, a client-library port collision that caused two vehicles to
+read identical telemetry, and an arming sequence that violated the firmware's
+Offboard mode requirements. In each case the fault was identified by reasoning
+from logged evidence to root cause and corrected with a minimal, verified change,
+rather than by parameter search. In each case the corrected behaviour was
+confirmed against recorded data rather than assumed.
+
+\section{Limitations}
+
+The following limitations apply to the results presented.
+
+\begin{itemize}
+\item All results are obtained in simulation. No physical flight was performed,
+and the sensor and aerodynamic models are those provided by Gazebo.
+\item The vision-guided interception result rests on a single successful run.
+Repeated trials would be required to characterise variance in interception time
+and detection rate.
+\item Detection uses colour thresholding against a cooperative marker rather than
+a general object detector, and is correspondingly sensitive to lighting
+conditions and background.
+\item Apparent target size is an inverse range proxy, not a calibrated
+measurement. Absolute range accuracy was not evaluated.
+\item Guidance in the vision-based case uses pursuit steering rather than full
+Proportional Navigation, for the reason given in Chapter~\ref{ch:new}.
+\item The visual servoing dynamic response was observed in live operation but
+only the steady-state condition was preserved numerically.
+\end{itemize}
+
+\section{Scope of further work}
+
+The following extensions are ordered by how directly they build on what has been
+demonstrated. The first three refine the existing system; the remainder add
+genuinely new capability.
+
+\subsection{Filtered Line-of-Sight Rate for Vision-Based Proportional Navigation}
+
+The most direct improvement available. The guidance simplification adopted in
+this work exists because the raw vision-derived bearing is too noisy to
+differentiate directly. Applying a Kalman or alpha-beta filter to the bearing
+estimate would yield a usable line-of-sight rate, permitting the Proportional
+Navigation law already validated in Chapter~\ref{ch:result} to operate on camera
+measurements alone. This would unify the two interception formulations into a
+single algorithm operating under the stricter information constraint, and would
+be expected to reduce interception time measurably.
+
+\subsection{Learned Detection in Place of Colour Thresholding}
+
+Replacing the colour-threshold detector with a lightweight convolutional detector
+trained on rendered aircraft imagery would remove the cooperative-marker
+requirement entirely, permitting interception of an unmarked target. This
+addresses the most significant limitation identified above and would move the
+system from cooperative to non-cooperative interception.
+
+\subsection{Statistical Characterisation}
+
+Repeating the vision-guided experiment across varied initial geometries, target
+speeds and lighting conditions would convert a single demonstration into a
+characterised capability, yielding interception-time distributions, acquisition
+range statistics and a quantified failure rate.
+
+\subsection{Depth-Aware Guidance}
+
+Substituting a stereo pair or a depth camera for the monocular sensor would
+replace the apparent-size range proxy with a true range measurement. This would
+permit genuine closing-velocity computation and would remove the dependence on
+prior knowledge of target size.
+
+\subsection{Evasive Target and Adversarial Evaluation}
+
+The target in the present work flies a fixed trajectory and is indifferent to
+being pursued. Providing it with an evasion policy that responds to the pursuer
+would convert the problem into a pursuit-evasion game and would constitute a
+considerably stronger test of the guidance formulation.
+
+\subsection{Middleware Integration and Transition to Hardware}
+
+Restructuring the monolithic controller into separate perception, guidance and
+control nodes communicating over a robotics middleware layer would permit
+components to be developed, replaced and instrumented independently. This is the
+standard architecture for systems of this kind and is a prerequisite for
+deployment onto a companion computer aboard a physical aircraft.
+
+\section{Industrial Relevance}
+
+The capability demonstrated, autonomous acquisition and interception of a
+manoeuvring aerial object using only passive onboard vision, maps onto several
+active areas of aerospace engineering.
+
+\begin{itemize}
+\item \textbf{Counter-UAV systems.} Interception of unauthorised aircraft near
+airports and sensitive infrastructure. Vision is essential where the target does
+not cooperate: it emits no telemetry and may be difficult to distinguish on radar
+at low altitude against ground clutter.
+\item \textbf{Autonomous formation flight.} Station-keeping relative to a lead
+aircraft using visual bearing and apparent size, without a data link between
+aircraft. The same error-to-command mapping applies with a non-zero setpoint.
+\item \textbf{Aerial refuelling and docking.} Terminal-phase approach guidance
+where satellite positioning is insufficiently precise and the relative-position
+problem is inherently visual.
+\item \textbf{Inspection and subject following.} Infrastructure inspection where
+the object of interest is identified visually and the aircraft must maintain
+relative position autonomously.
+\item \textbf{Landing on moving platforms.} Shipboard and vehicle recovery, where
+the landing point moves and is identified by visual markers. This is structurally
+the same perception-to-guidance loop.
+\end{itemize}
+
+The toolchain is equally transferable. PX4, MAVLink and MAVSDK are production
+autopilot software rather than teaching tools, and the same interfaces used here
+run on physical vehicles. The transition from simulation to hardware is
+principally a matter of sensor and timing realism rather than architectural
+change.
